@@ -450,6 +450,9 @@ if (typeof document !== "undefined") (function () {
           if (d && d.e === "abbinata") { abbinate[d.r] = d.pre; if (attiva && attiva.tipo === "riga" && st && st.righe[attiva.i] && st.righe[attiva.i].id === d.r) { scriviPre(st.righe[attiva.i]); $("cErr").textContent = ""; } try { localStorage.setItem("abbinate", JSON.stringify(abbinate)); } catch (e) {} if (!attiva && !scelta) disegna(); return; }
           if (d && (d.e === "ubic" || d.e === "crea")) { codaUbic.push(d); if (navigator.vibrate) navigator.vibrate([150, 80, 150]); prossimaUbic(); return; }
           if (!d || !d.m) return;
+          /* 30/11/2026: «ricevuto / in fila» dal robot quando due operatori chiudono DDT insieme: avviso giallo, l'attesa del
+             carico resta aperta (la risposta vera, verde o rossa, arriva dopo). */
+          if (d.e === "info") { avviso(d.m, "giallo"); if (navigator.vibrate) navigator.vibrate(80); return; }
           avviso(d.m, d.e === "ok" ? "verde" : "rosso"); attesaCarico = null;
           if (navigator.vibrate) navigator.vibrate(d.e === "ok" ? 150 : [150, 100, 150]);
           caricaDalFoglio();
@@ -961,6 +964,9 @@ if (typeof document !== "undefined") (function () {
           const fatte = rr.filter(r => r.arrivati != null).length;
           return { titolo: f, classe: fatte === rr.length ? "ok" : (fatte ? "parz" : ""), sotto: n + " DDT · " + fatte + " di " + rr.length + " righe sparate", azione: () => chiudi(f) };
         });
+    /* 30/11/2026 (utente): in alto SEMPRE le bolle verdi (tutte le righe sparate), in ordine alfabetico; poi quelle a metà, poi le altre. */
+    const peso = c => c === "ok" ? 0 : c === "parz" ? 1 : 2;
+    voci.sort((a, b) => peso(a.classe) - peso(b.classe) || a.titolo.localeCompare(b.titolo, "it", { numeric: true }));
     if (st.extra.length) voci.push({ titolo: "Pezzi non in nessuna bolla", classe: "diff", sotto: st.extra.length + " codici", azione: chiudiExtra });
     apriScelta(canaleVeloce ? "Chiudi DDT" : "Chiudi fornitore", canaleVeloce ? "Quale bolla hai finito?" : "Quale fornitore hai finito?", voci);
   }
@@ -1033,7 +1039,7 @@ if (typeof document !== "undefined") (function () {
 
   /* Versione della pagina: il telefono può tenere in memoria una copia vecchia anche per 10 minuti. In basso a destra si legge
      quale versione è aperta; se in linea ce n'è una più nuova, la pagina si ricarica da sola (una volta) per prenderla. */
-  const VERSIONE = "26/11 17:50";
+  const VERSIONE = "30/11 12:38";
   if (VERSIONE.indexOf("__") !== 0) {
     $("ver").textContent = "versione " + VERSIONE;
     if (/^https?:$/.test(location.protocol)) fetch("versione.txt?" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(t => {
