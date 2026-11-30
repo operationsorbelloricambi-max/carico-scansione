@@ -118,6 +118,7 @@
   <button id="btnAggiorna" title="Aggiorna" style="font-size:1.25em;padding:6px 12px;line-height:1">&#x21BB;</button>
   <label id="btnAggiungi" class="bottone nascosto" for="file">Aggiungi bolle</label>
   <button id="btnChiudi" class="primario nascosto">Chiudi DDT</button>
+  <button id="btnOperatori" class="nascosto" title="Cosa stanno facendo gli operatori">Operatori</button>
   <button id="btnNuovo" class="nascosto">Svuota tutto</button>
 </header>
 <main>
@@ -1018,6 +1019,32 @@ if (typeof document !== "undefined") (function () {
   $("cOk").addEventListener("click", conferma);
   $("cNo").addEventListener("click", annulla);
   $("btnChiudi").addEventListener("click", () => { if (!attiva && !scelta) chiudiFornitore(); });
+  /* VISTA ADMIN (utente, 30/11/2026: «Seby e Davide sull'app possono, da admin, guardare cosa fanno gli altri e a che punto sono»).
+     Per ogni operatore: ultima riga sparata (quando, quale articolo), e per ogni bolla aperta su cui ha lavorato quante righe ha
+     sparato. Usa «Segnato da» / «Segnato il» del foglio (servono nel programma del foglio, Codice.gs del 30/11/2026). */
+  const ADMIN = ["SEBY", "DAVIDE", "ADMIN"];
+  if (ADMIN.includes(operatore)) $("btnOperatori").classList.remove("nascosto");
+  $("btnOperatori").addEventListener("click", () => {
+    if (!st || attiva || scelta) return;
+    const righe = st.righe.filter(r => r.da);
+    if (!st.righe.some(r => "da" in r)) { avviso("Per vedere gli operatori va ripubblicato il programma del foglio (Codice.gs del 30/11/2026).", "giallo"); return; }
+    const quando = s => { const m = /(\d{2})\/(\d{2})\/(\d{4})\s+(\d{1,2}):(\d{2})/.exec(s || ""); return m ? new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5]).getTime() : 0; };
+    const per = {};
+    righe.forEach(r => { (per[r.da] = per[r.da] || []).push(r); });
+    const voci = Object.keys(per).sort().map(op => {
+      const rr = per[op].sort((a, b) => quando(b.il) - quando(a.il)), ult = rr[0];
+      const bolle = [...new Set(rr.map(r => r.fornitore + " " + r.numero))].map(b => {
+        const tutte = st.righe.filter(r => r.fornitore + " " + r.numero === b), fatte = tutte.filter(r => r.arrivati != null).length;
+        return b + " " + fatte + "/" + tutte.length;
+      });
+      const min = Math.round((Date.now() - quando(ult.il)) / 60000);
+      return { titolo: op + " · ultima " + (ult.il || "?") + (min >= 0 && min < 600 ? " (" + min + " min fa)" : ""),
+        classe: min >= 0 && min <= 10 ? "ok" : "", sotto: "ultimo: " + ult.fornitore + " " + ult.codice + " · bolle: " + bolle.join(", "),
+        azione: () => {} };
+    });
+    if (!voci.length) voci.push({ titolo: "Nessuna riga sparata nelle bolle aperte", classe: "", sotto: "", azione: () => {} });
+    apriScelta("Operatori", "Cosa stanno facendo (bolle aperte)", voci);
+  });
   $("sLista").addEventListener("click", e => { const b = e.target.closest("button[data-voce]"); if (b) scegli(+b.dataset.voce); });
   $("sNo").addEventListener("click", () => { avviso(""); annullaScelta(); if (tastiera) $("sparo").focus(); });
   $("btnNuovo").addEventListener("click", () => {
@@ -1039,7 +1066,7 @@ if (typeof document !== "undefined") (function () {
 
   /* Versione della pagina: il telefono può tenere in memoria una copia vecchia anche per 10 minuti. In basso a destra si legge
      quale versione è aperta; se in linea ce n'è una più nuova, la pagina si ricarica da sola (una volta) per prenderla. */
-  const VERSIONE = "30/11 12:38";
+  const VERSIONE = "30/11 13:03";
   if (VERSIONE.indexOf("__") !== 0) {
     $("ver").textContent = "versione " + VERSIONE;
     if (/^https?:$/.test(location.protocol)) fetch("versione.txt?" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(t => {
