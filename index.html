@@ -446,6 +446,9 @@ if (typeof document !== "undefined") (function () {
           if (busta.id) { if (giaVisti.has(busta.id)) return; giaVisti.add(busta.id); }
           const d = JSON.parse(busta.message);
           if (d && (d.e === "vivo" || d.e === "fermo")) { robot(d.e === "vivo" ? "" : d.m); return; }
+          /* 30/11/2026 (utente: «gli alert a me non devono spuntare agli altri, e viceversa»): le risposte del robot a una richiesta
+             portano il nome di chi l'ha fatta («op»): gli altri telefoni non le mostrano. Senza nome (avvisi generali) le vedono tutti. */
+          if (d && d.op && d.op !== operatore && d.e !== "codice" && d.e !== "abbinata") return;
           if (d && d.e === "codice") { codici[d.r] = d.cod; try { localStorage.setItem("codici", JSON.stringify(codici)); } catch (e) {} if (st) applicaCodici(st.righe); if (!attiva && !scelta) disegna(); return; }
           if (d && d.e === "prec") { codaPrec.push(d); if (navigator.vibrate) navigator.vibrate([150, 80, 150]); prossimaPrec(); return; }
           if (d && d.e === "abbinata") { abbinate[d.r] = d.pre; if (attiva && attiva.tipo === "riga" && st && st.righe[attiva.i] && st.righe[attiva.i].id === d.r) { scriviPre(st.righe[attiva.i]); $("cErr").textContent = ""; } try { localStorage.setItem("abbinate", JSON.stringify(abbinate)); } catch (e) {} if (!attiva && !scelta) disegna(); return; }
@@ -474,7 +477,7 @@ if (typeof document !== "undefined") (function () {
   function chiediRobot() {
     if (!canaleVeloce || document.hidden || Date.now() - ultimaDomanda < 20000) return;
     ultimaDomanda = Date.now();
-    const ciSei = () => fetch(base() + canaleVeloce, { method: "POST", body: JSON.stringify({ p: 1, t: Date.now() }) }).catch(() => {});
+    const ciSei = () => fetch(base() + canaleVeloce, { method: "POST", body: JSON.stringify({ p: 1, t: Date.now(), op: operatore }) }).catch(() => {});
     provaNostro().then(ciSei);
     clearTimeout(attesaRobot);
     /* se dopo 4 secondi non è arrivata risposta si richiede una seconda volta, e solo dopo 12 secondi in tutto si dà l'allarme */
@@ -512,7 +515,7 @@ if (typeof document !== "undefined") (function () {
     }
     $("prec").classList.add("nascosto"); precAperta = null;
     if (pre !== null) {
-      fetch(base() + canaleVeloce, { method: "POST", body: JSON.stringify({ q: d.r, pre: pre, n: d.n, t: Date.now() }) })
+      fetch(base() + canaleVeloce, { method: "POST", body: JSON.stringify({ q: d.r, pre: pre, n: d.n, t: Date.now(), op: operatore }) })
         .then(r => { if (!r.ok) throw new Error("risposta " + r.status); avviso((d.m || "") + ": precodice " + pre + " mandato, attendi l'etichetta…", "giallo"); })
         .catch(e => avviso("PRECODICE NON MANDATO (" + (e && e.message ? e.message : e) + "): riconferma la quantità per riprovare.", "rosso"));
     } else avviso((d.m || "") + ": etichetta NON stampata (precodice non scelto). La quantità resta salvata.", "giallo");
@@ -543,11 +546,11 @@ if (typeof document !== "undefined") (function () {
     if (testo !== null && stampa && testo !== "" && !/^[A-Z0-9][A-Z0-9 \/.\-_]{0,19}$/.test(t)) { $("uErr").textContent = "Solo lettere, numeri e / . - _ (massimo 20)"; return; }
     $("ubic").classList.add("nascosto"); ubicAperta = null;
     if (stampa && d.e === "crea") {
-      fetch(base() + canaleVeloce, { method: "POST", body: JSON.stringify({ k: d.r, n: d.n, ub: t, t: Date.now() }) })
+      fetch(base() + canaleVeloce, { method: "POST", body: JSON.stringify({ k: d.r, n: d.n, ub: t, t: Date.now(), op: operatore }) })
         .then(r => { if (!r.ok) throw new Error("risposta " + r.status); avviso((d.m || "") + ": creo l'articolo in SirJ, attendi qualche secondo…", "giallo"); })
         .catch(e => avviso("RICHIESTA NON MANDATA (" + (e && e.message ? e.message : e) + "): riconferma la quantità per riprovare.", "rosso"));
     } else if (stampa) {
-      fetch(base() + canaleVeloce, { method: "POST", body: JSON.stringify({ u: d.r, n: d.n, ub: t, t: Date.now() }) })
+      fetch(base() + canaleVeloce, { method: "POST", body: JSON.stringify({ u: d.r, n: d.n, ub: t, t: Date.now(), op: operatore }) })
         .then(r => { if (!r.ok) throw new Error("risposta " + r.status); avviso((d.m || "") + (t ? ": ubicazione " + t + " mandata, attendi l'etichetta…" : ": stampo senza ubicazione…"), "giallo"); })
         .catch(e => avviso("UBICAZIONE NON MANDATA (" + (e && e.message ? e.message : e) + "): riconferma la quantità per riprovare.", "rosso"));
     } else avviso((d.m || "") + (d.e === "crea" ? ": articolo NON creato, etichetta non stampata." : ": etichetta NON stampata (manca l'ubicazione)."), "giallo");
@@ -571,7 +574,7 @@ if (typeof document !== "undefined") (function () {
     if (!confirm("Carico in SirJ " + nome + "?\n\n" + bolle.length + (bolle.length === 1 ? " bolla (" : " bolle (") + bolle.join(", ") + "), " + arrivate + " righe con merce arrivata" +
         (mancano ? "\n\nATTENZIONE: " + mancano + (mancano === 1 ? " riga non è stata sparata" : " righe non sono state sparate") + " e NON entrerà nel carico." : "") +
         "\n\nIl carico aggiorna la giacenza e scarica l'ordine a fornitore.")) return;
-    fetch(base() + canaleVeloce, { method: "POST", body: JSON.stringify(ddt == null ? { c: forn, t: Date.now() } : { c: forn, d: String(ddt), t: Date.now() }) })
+    fetch(base() + canaleVeloce, { method: "POST", body: JSON.stringify(ddt == null ? { c: forn, t: Date.now(), op: operatore } : { c: forn, d: String(ddt), t: Date.now(), op: operatore }) })
       .then(r => { if (!r.ok) throw new Error("risposta " + r.status); avviso(nome + ": richiesta di carico mandata a SirJ. Attendi l'esito (circa un minuto): il carico viene anche stampato sulla Logistica…", "giallo");
         attesaCarico = setTimeout(() => { if (attesaCarico) avviso(nome + ": nessuna risposta dal robot dopo 4 minuti. Controllare che sia acceso prima di riprovare.", "rosso"); }, 240000); })
       .catch(e => avviso("Richiesta di carico NON partita (" + (e && e.message ? e.message : e) + "). Riprova.", "rosso"));
@@ -596,7 +599,7 @@ if (typeof document !== "undefined") (function () {
     r.orig = r.orig || r.codice; r.codice = n; codici[r.id] = n;
     try { localStorage.setItem("codici", JSON.stringify(codici)); } catch (e) {}
     $("cCod").textContent = n; $("cErr").textContent = ""; salva();
-    fetch(base() + canaleVeloce, { method: "POST", body: JSON.stringify({ x: r.id, cod: n, t: Date.now() }) })
+    fetch(base() + canaleVeloce, { method: "POST", body: JSON.stringify({ x: r.id, cod: n, t: Date.now(), op: operatore }) })
       .then(x => { if (!x.ok) throw new Error("risposta " + x.status); })
       .catch(e => { $("cErr").textContent = "CODICE NON MANDATO AL ROBOT (" + (e && e.message ? e.message : e) + "): riprova"; });
   }
@@ -619,7 +622,7 @@ if (typeof document !== "undefined") (function () {
     if (!daAbbinare(r) && n === String(marcaDi(r)).toUpperCase()) return;
     if (!canaleVeloce) { $("cErr").textContent = "Non riesco a mandare il precodice al robot: riprova tra un attimo"; return; }
     $("cErr").textContent = "Precodice " + n + " mandato al robot: aspetto la conferma…";
-    fetch(base() + canaleVeloce, { method: "POST", body: JSON.stringify({ q: r.id, pre: n, n: 0, t: Date.now() }) })
+    fetch(base() + canaleVeloce, { method: "POST", body: JSON.stringify({ q: r.id, pre: n, n: 0, t: Date.now(), op: operatore }) })
       .then(x => { if (!x.ok) throw new Error("risposta " + x.status); })
       .catch(e => { $("cErr").textContent = "PRECODICE NON MANDATO AL ROBOT (" + (e && e.message ? e.message : e) + "): riprova"; });
   }
@@ -628,7 +631,7 @@ if (typeof document !== "undefined") (function () {
     const rg = st && st.righe.find(x => x.id === id);
     if (rg && daAbbinare(rg) && !robotGiu) avviso(rg.codice + ": marca da scegliere. Tra un attimo compare la finestrella con i precodici…", "giallo");
     if (robotGiu) { avviso("ETICHETTA NON STAMPATA: il robot è fermo. La quantità viene salvata lo stesso.", "rosso"); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); chiediRobot(); }
-    const ordine = JSON.stringify({ r: id, n: n, t: Date.now() });
+    const ordine = JSON.stringify({ r: id, n: n, t: Date.now(), op: operatore });
     fetch(base() + canaleVeloce, { method: "POST", body: ordine, keepalive: true })
       .then(r => { if (!r.ok) throw 0; })
       .catch(() => { if (viaNostra) { viaNostra = false; fetch(base() + canaleVeloce, { method: "POST", body: ordine, keepalive: true }).catch(() => {}); } });
@@ -1066,7 +1069,7 @@ if (typeof document !== "undefined") (function () {
 
   /* Versione della pagina: il telefono può tenere in memoria una copia vecchia anche per 10 minuti. In basso a destra si legge
      quale versione è aperta; se in linea ce n'è una più nuova, la pagina si ricarica da sola (una volta) per prenderla. */
-  const VERSIONE = "30/11 13:03";
+  const VERSIONE = "30/11 15:19";
   if (VERSIONE.indexOf("__") !== 0) {
     $("ver").textContent = "versione " + VERSIONE;
     if (/^https?:$/.test(location.protocol)) fetch("versione.txt?" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(t => {
