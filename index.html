@@ -446,7 +446,12 @@ if (typeof document !== "undefined") (function () {
           const busta = JSON.parse(ev.data);
           if (busta.id) { if (giaVisti.has(busta.id)) return; giaVisti.add(busta.id); }
           const d = JSON.parse(busta.message);
-          if (d && (d.e === "vivo" || d.e === "fermo")) { robot(d.e === "vivo" ? "" : d.m); return; }
+          if (d && (d.e === "vivo" || d.e === "fermo")) {
+            robot(d.e === "vivo" ? "" : d.m);
+            /* 01/12/2026: avviso che NON blocca le etichette (es. programma crea-articoli di Windows spento) */
+            if (d.e === "vivo" && d.w) { const a = $("robot"); a.textContent = d.w; a.classList.remove("nascosto"); }
+            return;
+          }
           /* 30/11/2026 (utente: «gli alert a me non devono spuntare agli altri, e viceversa»): le risposte del robot a una richiesta
              portano il nome di chi l'ha fatta («op»): gli altri telefoni non le mostrano. Senza nome (avvisi generali) le vedono tutti. */
           if (d && d.op && d.op !== operatore && d.e !== "codice" && d.e !== "abbinata") return;
@@ -1081,7 +1086,7 @@ if (typeof document !== "undefined") (function () {
 
   /* Versione della pagina: il telefono può tenere in memoria una copia vecchia anche per 10 minuti. In basso a destra si legge
      quale versione è aperta; se in linea ce n'è una più nuova, la pagina si ricarica da sola (una volta) per prenderla. */
-  const VERSIONE = "01/12 09:56";
+  const VERSIONE = "01/12 15:22";
   if (VERSIONE.indexOf("__") !== 0) {
     $("ver").textContent = "versione " + VERSIONE;
     if (/^https?:$/.test(location.protocol)) fetch("versione.txt?" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(t => {
