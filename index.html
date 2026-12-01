@@ -216,6 +216,7 @@
     <div class="des" id="uDes"></div>
     <div class="bolla" id="uDom">Dove lo metti? Scrivi l'ubicazione</div>
     <div class="mod"><input id="uTxt" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="es. F2/173.R208" style="width:100%; font-size:28px;"></div>
+    <button id="uSug" style="display:none; width:100%; font-size:20px; background:#fff3c4; border:2px solid #d9a400;"></button>
     <div class="err" id="uErr"></div>
     <button class="primario" id="uOk">Salva e stampa</button>
     <button id="uSenza">Stampa senza ubicazione</button>
@@ -452,6 +453,8 @@ if (typeof document !== "undefined") (function () {
           if (d && d.e === "codice") { codici[d.r] = d.cod; try { localStorage.setItem("codici", JSON.stringify(codici)); } catch (e) {} if (st) applicaCodici(st.righe); if (!attiva && !scelta) disegna(); return; }
           if (d && d.e === "prec") { codaPrec.push(d); if (navigator.vibrate) navigator.vibrate([150, 80, 150]); prossimaPrec(); return; }
           if (d && d.e === "abbinata") { abbinate[d.r] = d.pre; if (attiva && attiva.tipo === "riga" && st && st.righe[attiva.i] && st.righe[attiva.i].id === d.r) { scriviPre(st.righe[attiva.i]); $("cErr").textContent = ""; } try { localStorage.setItem("abbinate", JSON.stringify(abbinate)); } catch (e) {} if (!attiva && !scelta) disegna(); return; }
+          /* 01/12/2026 (titolare): ubicazione suggerita dagli alternativi per l'articolo da creare; il popup la propone, decide l'operatore. */
+          if (d && d.e === "sugg") { suggUbic[d.r] = d; mostraSugg(); return; }
           if (d && (d.e === "ubic" || d.e === "crea")) { codaUbic.push(d); if (navigator.vibrate) navigator.vibrate([150, 80, 150]); prossimaUbic(); return; }
           if (!d || !d.m) return;
           /* 30/11/2026: «ricevuto / in fila» dal robot quando due operatori chiudono DDT insieme: avviso giallo, l'attesa del
@@ -525,6 +528,14 @@ if (typeof document !== "undefined") (function () {
   $("pOk").onclick = () => rispondiPrec($("pTxt").value);
   $("pNo").onclick = () => rispondiPrec(null);
   $("pTxt").addEventListener("keydown", e => { if (e.key === "Enter") $("pOk").click(); });
+  const suggUbic = {};
+  function mostraSugg() {
+    const b = $("uSug"), s = ubicAperta && ubicAperta.e === "crea" ? suggUbic[ubicAperta.r] : null;
+    if (!s || !s.us) { b.style.display = "none"; return; }
+    b.textContent = "Ubicazione suggerita: " + s.us + (s.ud ? " (come l'alternativo " + s.ud + ")" : "") + " — tocca per usarla";
+    b.style.display = "";
+  }
+  $("uSug").onclick = () => { const s = ubicAperta && suggUbic[ubicAperta.r]; if (s) { $("uTxt").value = s.us; $("uErr").textContent = ""; $("uTxt").focus(); } };
   function prossimaUbic() {
     if (ubicAperta || !codaUbic.length) return;
     if (attiva || scelta || precAperta) { setTimeout(prossimaUbic, 800); return; }      // prima si finisce la finestrella già aperta
@@ -538,6 +549,7 @@ if (typeof document !== "undefined") (function () {
     $("uSenza").style.display = crea ? "none" : "";
     $("uNo").textContent = crea ? "No, non crearlo" : "Non stampare";
     $("uCod").textContent = ubicAperta.m || ubicAperta.r; $("uDes").textContent = ubicAperta.d || ""; $("uTxt").value = ""; $("uErr").textContent = "";
+    mostraSugg();
     $("ubic").classList.remove("nascosto"); setTimeout(() => $("uTxt").focus(), 100);
   }
   function rispondiUbic(testo, stampa) {
@@ -1069,7 +1081,7 @@ if (typeof document !== "undefined") (function () {
 
   /* Versione della pagina: il telefono può tenere in memoria una copia vecchia anche per 10 minuti. In basso a destra si legge
      quale versione è aperta; se in linea ce n'è una più nuova, la pagina si ricarica da sola (una volta) per prenderla. */
-  const VERSIONE = "30/11 15:19";
+  const VERSIONE = "01/12 09:56";
   if (VERSIONE.indexOf("__") !== 0) {
     $("ver").textContent = "versione " + VERSIONE;
     if (/^https?:$/.test(location.protocol)) fetch("versione.txt?" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(t => {
