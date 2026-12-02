@@ -125,7 +125,7 @@
     <button id="dNo">Annulla</button>
   </div>
 </div>
-<div id="ver">02/12 08:59</div>
+<div id="ver">02/12 09:59</div>
 <script src="html5-qrcode.min.js"></script>
 <script>
 "use strict";
@@ -236,7 +236,7 @@
     const k = chiave(a);
     if (robotGiu) { avviso("Il robot è fermo: etichetta non mandata.", "rosso"); return Promise.resolve(false); }
     segna(k, "va", "mandata in stampa (" + n + ")…");
-    return manda({ s: 1, pre: a.p, cod: a.c, n, k }).then(() => true).catch(e => { segna(k, "ko", "NON MANDATA: " + (e && e.message ? e.message : e)); return false; });
+    return manda({ s: 1, pre: a.p, cod: a.c, n, ck: k }).then(() => true).catch(e => { segna(k, "ko", "NON MANDATA: " + (e && e.message ? e.message : e)); return false; });
   }
   function ascolta(da) {
     try {
