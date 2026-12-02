@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<link rel="apple-touch-icon" href="icona-180.png">
+<link rel="icon" type="image/png" href="icona-180.png">
+<meta name="apple-mobile-web-app-title" content="Sorbello Color">
+<title>Sorbello Color</title>
+<!--
+  SORBELLO COLOR (utente, 02/12/2026): schermata per stampare a mano l'etichetta Sorbello (codice a barre + ubicazione)
+  degli articoli PierColor: sparando il codice, scrivendolo, per scaffale o tutto l'elenco. Il numero di etichette lo sceglie
+  l'operatore. Sfondo: immagine a macchie di colore data dall'utente (sorbello-color.jpg).
+  Stampa: stesso robot e stessa Godex dell'app del carico (messaggio {s:1, pre, cod, n} sul canale segreto).
+  La pagina NON contiene dati: l'elenco arriva dal Mac mini (centralino, …/<canale>/color) solo a chi ha il link del programma.
+-->
+<style>
+  :root { --verde:#1f9d55; --rosso:#d64545; --grigio:#5b6270; --bordo:#d9dde3; }
+  * { box-sizing:border-box; }
+  html, body { max-width:100%; overflow-x:hidden; touch-action:manipulation; }
+  body { margin:0; font:16px/1.4 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color:#1a202c; min-height:100vh;
+         background:#fff url("sorbello-color.jpg") center top / cover fixed no-repeat; }
+  body::before { content:""; position:fixed; inset:0; background:rgba(255,255,255,.25); z-index:-1; }
+  header { display:flex; align-items:center; gap:12px; padding:28px 16px; flex-wrap:wrap; min-height:120px;
+           background:url("sorbello-color.jpg") center / cover no-repeat; box-shadow:0 4px 18px rgba(0,0,0,.25); margin-bottom:14px; }
+  header h1 { margin:0; font-size:38px; font-weight:800; letter-spacing:.02em; color:#fff;
+              text-shadow:0 2px 6px rgba(0,0,0,.55), 0 0 2px rgba(0,0,0,.6); }
+  header .spazio { flex:1; }
+  header a { color:#1a202c; background:#fff; border-radius:8px; padding:8px 12px; text-decoration:none; font-weight:600; border:1px solid var(--bordo); }
+  main { padding:0 12px 40px; max-width:900px; margin:0 auto; }
+  .carta { background:rgba(255,255,255,.94); border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 4px 18px rgba(0,0,0,.12); }
+  button { font:inherit; padding:9px 14px; border:1px solid var(--bordo); border-radius:8px; background:#fff; cursor:pointer; }
+  button.primario { background:var(--verde); border-color:var(--verde); color:#fff; font-weight:700; }
+  button:disabled { opacity:.5; }
+  .sparo { display:flex; gap:8px; flex-wrap:wrap; }
+  .sparo input { flex:1 1 240px; font-size:22px; padding:10px 12px; border:2px solid #1a202c; border-radius:10px; min-width:0; }
+  .sparo input:focus { outline:3px solid #f6c453; }
+  #camera { margin-top:10px; border-radius:10px; overflow:hidden; background:#000; max-height:45vh; }
+  #camera video { display:block; width:100% !important; max-height:45vh; object-fit:cover; }
+  .avviso { padding:10px 14px; border-radius:10px; margin-bottom:12px; font-weight:600; }
+  .avviso.rosso { background:#fde3e3; color:#8f1d1d; } .avviso.verde { background:#dcf5e6; color:#12643a; } .avviso.giallo { background:#fff3c4; color:#8a6100; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 8px; }
+  .chips button { padding:6px 12px; border-radius:20px; font-weight:600; }
+  .chips button.su { background:#1a202c; color:#fff; border-color:#1a202c; }
+  #cerca { width:100%; font-size:17px; padding:9px 12px; border:1px solid #9aa1ad; border-radius:10px; }
+  .info { color:var(--grigio); font-size:14px; margin:8px 0 0; }
+  .massa { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+  .massa input { width:64px; font-size:18px; padding:6px; text-align:center; border:1px solid #9aa1ad; border-radius:8px; }
+  .riga { display:flex; align-items:center; gap:10px; padding:9px 4px; border-bottom:1px solid #e6e8ec; }
+  .riga:last-child { border-bottom:none; }
+  .ub { flex:0 0 92px; font-weight:800; font-size:15px; background:#1a202c; color:#fff; border-radius:6px; padding:4px 6px; text-align:center; }
+  .ub.no { background:#e5e7eb; color:#8f1d1d; font-weight:600; font-size:12px; }
+  .ub.dub { background:#fff3c4; color:#8a6100; }
+  .art { flex:1; min-width:0; }
+  .art b { display:block; word-break:break-all; }
+  .art small { display:block; color:var(--grigio); font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .art .es { font-size:12px; font-weight:600; white-space:normal; }
+  .art .es.ok { color:#12643a; } .art .es.ko { color:#8f1d1d; } .art .es.va { color:#8a6100; }
+  .riga button { flex:0 0 auto; padding:8px 12px; }
+  .velo { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:20; display:flex; align-items:center; justify-content:center; padding:12px; }
+  .popup { background:#fff; border-radius:16px; padding:18px; width:100%; max-width:420px; text-align:center; display:flex; flex-direction:column; gap:10px; max-height:calc(100dvh - 24px); overflow-y:auto; }
+  .popup .cod { font-size:24px; font-weight:800; word-break:break-all; }
+  .popup .des { color:var(--grigio); }
+  .popup .ubg { font-size:20px; font-weight:800; }
+  .popup .mod { display:flex; gap:10px; justify-content:center; }
+  .popup .mod input { font-size:40px; width:120px; text-align:center; border:2px solid #1a202c; border-radius:10px; }
+  .popup .mod button { font-size:32px; width:64px; font-weight:800; }
+  .popup > button { width:100%; font-size:20px; padding:14px; }
+  .popup .err { color:var(--rosso); font-weight:600; min-height:1.2em; }
+  .lista { display:flex; flex-direction:column; gap:8px; text-align:left; }
+  .lista button { text-align:left; }
+  .nascosto { display:none !important; }
+  #ver { position:fixed; right:6px; bottom:4px; font-size:11px; color:#718096; background:#fff; padding:1px 5px; border-radius:4px; }
+  @media (max-width:640px) { header h1 { font-size:24px; } .ub { flex-basis:78px; font-size:13px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sorbello Color</h1>
+  <span class="spazio"></span>
+  <a id="torna" href="./">&larr; Carico</a>
+</header>
+<main>
+  <div id="robot" class="avviso rosso nascosto"></div>
+  <div id="avviso" class="avviso nascosto"></div>
+  <section class="carta">
+    <div class="sparo">
+      <input id="sparo" placeholder="Spara o scrivi il codice" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search">
+      <button id="btnCam">Fotocamera</button>
+    </div>
+    <div id="camera" class="nascosto"></div>
+  </section>
+  <section class="carta">
+    <input id="cerca" placeholder="Cerca per codice, descrizione o ubicazione (es. E8 00)" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <div class="chips" id="chips"></div>
+    <div class="massa">
+      <span>Etichette per articolo</span>
+      <input id="mN" type="number" inputmode="numeric" min="1" max="30" value="1">
+      <button id="mVai" class="primario">Stampa</button>
+    </div>
+    <p class="info" id="conto">Carico l'elenco…</p>
+  </section>
+  <section class="carta" id="elenco"></section>
+</main>
+
+<div id="pop" class="velo nascosto">
+  <div class="popup">
+    <div class="cod" id="pCod"></div>
+    <div class="des" id="pDes"></div>
+    <div class="ubg" id="pUb"></div>
+    <div>Quante etichette?</div>
+    <div class="mod"><button id="pMeno">&minus;</button><input id="pN" inputmode="numeric" autocomplete="off"><button id="pPiu">+</button></div>
+    <div class="err" id="pErr"></div>
+    <button id="pOk" class="primario">Stampa</button>
+    <button id="pNo">Annulla</button>
+  </div>
+</div>
+<div id="dom" class="velo nascosto">
+  <div class="popup">
+    <div class="cod" id="dTit"></div>
+    <div class="des" id="dTxt"></div>
+    <div class="lista" id="dLista"></div>
+    <button id="dSi" class="primario">Sì</button>
+    <button id="dNo">Annulla</button>
+  </div>
+</div>
+<div id="ver">02/12 08:59</div>
+<script src="html5-qrcode.min.js"></script>
+<script>
+"use strict";
+(function () {
+  const $ = id => document.getElementById(id);
+  const NOSTRO = "https://sorbello-magazzino.tailfbe6c8.ts.net";
+  const MASSIMO = 30;            // etichette per articolo (come il robot)
+  const BLOCCO = 30;             // articoli per ogni «Stampa» in blocco: le etichette del carico non devono aspettare troppo
+  const norm = s => String(s == null ? "" : s).toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  /* Collegamento: lo stesso dell'app del carico (codice del programma dopo «#», ricordato sul telefono) */
+  let cod = decodeURIComponent((location.hash || "").replace(/^#/, ""));
+  const ok = x => /^[A-Za-z0-9_-]{30,}$/.test(x || "");
+  try { if (ok(cod)) localStorage.setItem("carico-foglio", cod); else cod = localStorage.getItem("carico-foglio") || ""; } catch (e) {}
+  let operatore = "";
+  try {
+    operatore = localStorage.getItem("carico-operatore") || "";
+    const dalLink = (new URLSearchParams(location.search).get("op") || "").trim().toUpperCase();
+    if (/^[A-Z0-9][A-Z0-9 ._-]{0,19}$/.test(dalLink)) { operatore = dalLink; localStorage.setItem("carico-operatore", operatore); }
+  } catch (e) {}
+  if (!operatore) operatore = "COLOR";
+  $("torna").href = "./" + location.search + (ok(cod) ? "#" + cod : "");
+
+  function avviso(t, colore) { const a = $("avviso"); a.textContent = t || ""; a.className = "avviso " + (colore || "") + (t ? "" : " nascosto"); }
+  if (!ok(cod)) { avviso("Questa pagina va aperta dall'app del carico (pulsante «Sorbello Color») o con il proprio link personale.", "rosso"); $("conto").textContent = ""; return; }
+
+  let canale = null, viaNostra = false;
+  const base = () => (viaNostra ? NOSTRO : "https://ntfy.sh") + "/";
+  function provaNostro() {
+    const c = new AbortController(); const t = setTimeout(() => c.abort(), 4000);
+    return fetch(NOSTRO + "/salute", { signal: c.signal, cache: "no-store" }).then(r => { viaNostra = r.ok; }).catch(() => { viaNostra = false; }).then(() => clearTimeout(t));
+  }
+  function manda(d) { return fetch(base() + canale, { method: "POST", body: JSON.stringify(Object.assign({ t: Date.now(), op: operatore }, d)) }).then(r => { if (!r.ok) throw new Error("risposta " + r.status); }); }
+
+  /* ---------- elenco articoli ---------- */
+  let ART = [], scaffale = "TUTTI", testo = "";
+  const stato = {};               // "PRE.COD" -> {c: "va"|"ok"|"ko", t}
+  const chiave = a => a.p + "." + a.c;
+  function scaffaleDi(a) { return a.u && !a.x ? a.u.split(" ")[0] : (a.u ? "DUBBI" : "SENZA"); }
+  function filtrati() {
+    const q = norm(testo);
+    const nelloScaffale = a => scaffale === "TUTTI" || (scaffale === "ALTRI" ? a.u && !a.x && !princAttuali.includes(scaffaleDi(a)) : scaffaleDi(a) === scaffale);
+    return ART.filter(a => nelloScaffale(a) &&
+      (!q || norm(a.u).startsWith(q) || norm(chiave(a)).includes(q) || norm(a.c).includes(q) || norm(a.d).includes(q)));
+  }
+  function stampabili(l) { return l.filter(a => a.u && !a.x); }
+  function chips() {
+    const n = {}; ART.forEach(a => { const s = scaffaleDi(a); n[s] = (n[s] || 0) + 1; });
+    const princ = Object.keys(n).filter(s => s !== "SENZA" && s !== "DUBBI" && n[s] >= 5).sort();
+    const voci = ["TUTTI"].concat(princ, Object.keys(n).filter(s => !princ.includes(s) && s !== "SENZA" && s !== "DUBBI").length ? ["ALTRI"] : [], n.DUBBI ? ["DUBBI"] : [], n.SENZA ? ["SENZA"] : []);
+    $("chips").innerHTML = voci.map(v => '<button data-s="' + esc(v) + '" class="' + (v === scaffale ? "su" : "") + '">' +
+      esc(v === "SENZA" ? "Senza ubicazione" : v === "DUBBI" ? "Ubicazione da chiarire" : v === "TUTTI" ? "Tutti" : v === "ALTRI" ? "Altri" : "Scaffale " + v) + "</button>").join("");
+    princAttuali = princ;
+  }
+  let princAttuali = [];
+  let mostra = 150;
+  function disegna() {
+    const l = filtrati();
+    const st = stampabili(l), fatti = st.filter(a => stato[chiave(a)]).length;
+    const prossimi = st.filter(a => !stato[chiave(a)]).slice(0, BLOCCO);
+    $("conto").textContent = l.length + " articoli in elenco, " + st.length + " con ubicazione" +
+      (fatti ? " · già mandati in stampa: " + fatti : "") + (l.length > st.length ? " · quelli senza ubicazione chiara non si stampano" : "");
+    $("mVai").textContent = prossimi.length ? (st.length > BLOCCO ? "Stampa i prossimi " + prossimi.length + " (di " + st.length + ")" : "Stampa tutti (" + prossimi.length + ")") : "Tutti mandati in stampa";
+    $("mVai").disabled = !prossimi.length;
+    $("elenco").innerHTML = l.length ? l.slice(0, mostra).map((a, i) => {
+      const s = stato[chiave(a)];
+      return '<div class="riga"><span class="ub' + (!a.u ? " no" : a.x ? " dub" : "") + '">' + esc(a.u || "senza") + '</span>' +
+        '<span class="art"><b>' + esc(a.p + " " + a.c) + '</b><small>' + esc(a.d) + '</small>' +
+        (s ? '<small class="es ' + s.c + '">' + esc(s.t) + "</small>" : "") + "</span>" +
+        '<button data-k="' + esc(chiave(a)) + '">Stampa</button></div>';
+    }).join("") + (l.length > mostra ? '<p class="info" style="text-align:center"><button id="altri">Mostra altri ' + Math.min(150, l.length - mostra) + "</button></p>" : "")
+      : '<p class="info">Nessun articolo trovato.</p>';
+    if ($("altri")) $("altri").onclick = () => { mostra += 150; disegna(); };
+  }
+  $("chips").onclick = e => { const b = e.target.closest("button"); if (!b) return; scaffale = b.dataset.s; mostra = 150; chips(); disegna(); };
+  $("cerca").oninput = () => { testo = $("cerca").value; mostra = 150; disegna(); };
+  $("elenco").onclick = e => { const b = e.target.closest("button[data-k]"); if (!b) return; const a = ART.find(x => chiave(x) === b.dataset.k); if (a) chiedi(a); };
+
+  async function caricaElenco() {
+    try {
+      const r = await fetch(NOSTRO + "/" + canale + "/color?t=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) throw new Error("risposta " + r.status);
+      const d = await r.json();
+      ART = d.articoli || [];
+      chips(); disegna();
+      $("conto").textContent += " · elenco del " + (d.agg || "?");
+    } catch (e) {
+      $("conto").textContent = "";
+      avviso("Elenco non raggiungibile (" + (e && e.message ? e.message : e) + "). Il Mac mini deve essere acceso. Si può comunque sparare o scrivere precodice e codice.", "giallo");
+    }
+  }
+
+  /* ---------- stampa ---------- */
+  let robotGiu = null, attesaRobot = null;
+  function robot(problema) {
+    clearTimeout(attesaRobot); attesaRobot = null; robotGiu = problema || null;
+    const a = $("robot"); a.textContent = problema || ""; a.classList.toggle("nascosto", !problema);
+  }
+  function chiediRobot() {
+    if (!canale || document.hidden) return;
+    provaNostro().then(() => manda({ p: 1 }).catch(() => {}));
+    clearTimeout(attesaRobot);
+    attesaRobot = setTimeout(() => robot("ROBOT SPENTO O NON RAGGIUNGIBILE: le etichette NON si stampano. Controllare il Mac mini."), 12000);
+  }
+  function segna(k, c, t) { stato[k] = { c, t }; }
+  function stampa(a, n) {
+    const k = chiave(a);
+    if (robotGiu) { avviso("Il robot è fermo: etichetta non mandata.", "rosso"); return Promise.resolve(false); }
+    segna(k, "va", "mandata in stampa (" + n + ")…");
+    return manda({ s: 1, pre: a.p, cod: a.c, n, k }).then(() => true).catch(e => { segna(k, "ko", "NON MANDATA: " + (e && e.message ? e.message : e)); return false; });
+  }
+  function ascolta(da) {
+    try {
+      const es = new EventSource(da + "/" + canale + "r/sse?since=20s");
+      const visti = ascolta.visti || (ascolta.visti = new Set());
+      es.onmessage = ev => {
+        try {
+          const busta = JSON.parse(ev.data);
+          if (busta.id) { if (visti.has(busta.id)) return; visti.add(busta.id); }
+          const d = JSON.parse(busta.message);
+          if (d && (d.e === "vivo" || d.e === "fermo")) { robot(d.e === "vivo" ? "" : d.m); return; }
+          if (!d || d.e !== "color" || (d.op && d.op !== operatore)) return;
+          segna(d.k, d.ok ? "ok" : "ko", d.ok ? "Stampata" : "NON STAMPATA: " + d.t);
+          if (!d.ok) { avviso(d.k + ": " + d.t, "rosso"); if (navigator.vibrate) navigator.vibrate([150, 100, 150]); }
+          if (!popAperto) disegna();
+        } catch (e) {}
+      };
+    } catch (e) {}
+  }
+
+  /* ---------- finestrella «quante etichette» ---------- */
+  let popArt = null, popAperto = false;
+  function chiedi(a) {
+    popArt = a; popAperto = true;
+    $("pCod").textContent = a.p + " " + a.c;
+    $("pDes").textContent = a.d || "";
+    $("pUb").textContent = a.u ? (a.x ? "Ubicazione da chiarire: " + a.u : "Ubicazione " + a.u) : (a.libero ? "Articolo non nell'elenco PierColor: il robot controlla in SirJ" : "Senza ubicazione");
+    $("pN").value = "1"; $("pErr").textContent = "";
+    $("pop").classList.remove("nascosto");
+    setTimeout(() => { $("pN").focus(); $("pN").select(); }, 50);
+  }
+  function chiudiPop() { popAperto = false; popArt = null; $("pop").classList.add("nascosto"); disegna(); $("sparo").focus(); }
+  function quante() { const n = parseInt($("pN").value, 10); return n >= 1 && n <= MASSIMO ? n : null; }
+  $("pMeno").onclick = () => { $("pN").value = Math.max(1, (parseInt($("pN").value, 10) || 1) - 1); };
+  $("pPiu").onclick = () => { $("pN").value = Math.min(MASSIMO, (parseInt($("pN").value, 10) || 0) + 1); };
+  $("pNo").onclick = chiudiPop;
+  $("pOk").onclick = () => {
+    const n = quante(); if (!n) { $("pErr").textContent = "Scrivi un numero da 1 a " + MASSIMO; return; }
+    const a = popArt;
+    stampa(a, n).then(ok => { if (ok) avviso("Mandata in stampa: " + a.p + " " + a.c + " × " + n, "verde"); });
+    chiudiPop();
+  };
+  $("pN").onkeydown = e => { if (e.key === "Enter") $("pOk").click(); };
+
+  /* ---------- domanda generica ---------- */
+  let domSi = null;
+  function domanda(tit, txt, si, voci) {
+    $("dTit").textContent = tit; $("dTxt").textContent = txt || "";
+    $("dLista").innerHTML = ""; (voci || []).forEach(v => { const b = document.createElement("button"); b.innerHTML = v.html; b.onclick = () => { chiudiDom(); v.azione(); }; $("dLista").appendChild(b); });
+    domSi = si; $("dSi").classList.toggle("nascosto", !si);
+    $("dom").classList.remove("nascosto"); popAperto = true;
+  }
+  function chiudiDom() { $("dom").classList.add("nascosto"); popAperto = false; domSi = null; }
+  $("dNo").onclick = chiudiDom;
+  $("dSi").onclick = () => { const f = domSi; chiudiDom(); if (f) f(); };
+
+  /* ---------- in blocco (per scaffale / ricerca / tutti), a gruppi di 30 ---------- */
+  $("mVai").onclick = () => {
+    const n = parseInt($("mN").value, 10);
+    if (!(n >= 1 && n <= MASSIMO)) { avviso("Etichette per articolo: da 1 a " + MASSIMO, "rosso"); return; }
+    const daFare = stampabili(filtrati()).filter(a => !stato[chiave(a)]).slice(0, BLOCCO);
+    if (!daFare.length) return;
+    if (!viaNostra) { avviso("Il canale del Mac mini non risponde: la stampa in blocco è bloccata (il canale di riserva ha pochi messaggi al giorno). Una alla volta funziona.", "rosso"); return; }
+    domanda("Stampo " + daFare.length * n + " etichette?", daFare.length + " articoli × " + n + " etichette, da " + daFare[0].u + " a " + daFare[daFare.length - 1].u +
+      ". Le etichette del carico merce passano dopo queste.", async () => {
+      $("mVai").disabled = true;
+      for (let i = 0; i < daFare.length; i++) {
+        avviso("Mando in stampa… " + (i + 1) + " di " + daFare.length, "giallo");
+        if (!(await stampa(daFare[i], n))) break;
+        await new Promise(r => setTimeout(r, 80));
+      }
+      avviso("Mandati in stampa " + daFare.length + " articoli: l'esito compare su ogni riga.", "verde");
+      disegna();
+    });
+  };
+
+  /* ---------- sparo / codice scritto ---------- */
+  function trova(testo) {
+    const k = norm(testo);
+    if (!k) return [];
+    let l = ART.filter(a => (a.b || []).some(b => norm(b) === k));
+    if (!l.length) l = ART.filter(a => norm(chiave(a)) === k);
+    if (!l.length) l = ART.filter(a => norm(a.c) === k);
+    return l;
+  }
+  function sparato(t) {
+    t = String(t || "").trim(); if (!t) return;
+    $("sparo").value = ""; avviso("");
+    const l = trova(t);
+    if (l.length === 1) { chiedi(l[0]); return; }
+    if (l.length > 1) { domanda(t, "Lo stesso codice è in più articoli: quale?", null, l.map(a => ({ html: "<b>" + esc(a.p + " " + a.c) + "</b><br><small>" + esc((a.u || "senza ubicazione") + " · " + a.d) + "</small>", azione: () => chiedi(a) }))); return; }
+    /* non nell'elenco PierColor: «PRECODICE.CODICE» o «PRECODICE CODICE» si può stampare lo stesso (il robot controlla in SirJ) */
+    const m = t.toUpperCase().match(/^([A-Z0-9]{1,6})[.\s]+(\S.*)$/);
+    if (m) { chiedi({ p: m[1], c: m[2].replace(/\s+/g, ""), d: "", u: "", libero: true }); return; }
+    avviso("«" + t + "» non è nell'elenco PierColor. Scrivi precodice e codice separati da un punto o da uno spazio (es. 446 AH116903).", "rosso");
+    if (navigator.vibrate) navigator.vibrate([150, 100, 150]);
+  }
+  $("sparo").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); sparato($("sparo").value); } };
+
+  /* ---------- fotocamera (come nell'app del carico: un codice vale se letto due volte uguale) ---------- */
+  let cam = null; const visto = { k: "", t: 0 }, ultimo = { k: "", t: 0 };
+  function letto(t) {
+    if (popAperto) return;
+    const k = norm(t), ora = Date.now();
+    if (k !== visto.k || ora - visto.t > 1500) { visto.k = k; visto.t = ora; return; }
+    visto.k = "";
+    if (k === ultimo.k && ora - ultimo.t < 2500) return;
+    ultimo.k = k; ultimo.t = ora;
+    if (navigator.vibrate) navigator.vibrate(80);
+    sparato(t);
+  }
+  $("btnCam").onclick = async () => {
+    const box = $("camera");
+    if (cam) { const c = cam; cam = null; try { await c.stop(); c.clear(); } catch (e) {} box.classList.add("nascosto"); $("btnCam").textContent = "Fotocamera"; return; }
+    if (!window.isSecureContext) { avviso("La fotocamera funziona solo con la pagina in https", "rosso"); return; }
+    box.classList.remove("nascosto");
+    const c = new Html5Qrcode("camera", { verbose: false });
+    try {
+      await c.start({ facingMode: "environment" }, { fps: 10, qrbox: (w, h) => ({ width: Math.max(60, Math.floor(w * 0.9)), height: Math.max(60, Math.floor(Math.min(h * 0.6, w * 0.5))) }) }, letto, () => {});
+      cam = c; $("btnCam").textContent = "Spegni";
+    } catch (e) { box.classList.add("nascosto"); avviso("Fotocamera non disponibile: " + (e && e.message ? e.message : e), "rosso"); }
+  };
+
+  /* ---------- avvio ---------- */
+  crypto.subtle.digest("SHA-256", new TextEncoder().encode("etichette:" + cod)).then(b => {
+    canale = "cs" + [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("").slice(0, 40);
+    ascolta("https://ntfy.sh"); ascolta(NOSTRO);
+    provaNostro().then(() => { caricaElenco(); setTimeout(chiediRobot, 800); });
+  });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) chiediRobot(); });
+  setInterval(chiediRobot, 2 * 60 * 1000);
+  if (window.matchMedia && matchMedia("(pointer:fine)").matches) $("sparo").focus();
+})();
+</script>
+</body>
+</html>

@@ -115,6 +115,8 @@
   <span class="doc" id="doc"></span>
   <span class="spazio"></span>
   <!-- Tasto Aggiorna (Seby, 26/11/2026): nell'app installata sull'iPhone non c'è il «tira giù per aggiornare» né il tasto del browser -->
+  <!-- SORBELLO COLOR (utente, 02/12/2026): pagina a parte per stampare a mano le etichette (codice a barre + ubicazione) -->
+  <button id="btnColor" title="Stampa etichette a mano" onclick="var c='';try{c=localStorage.getItem('carico-foglio')||''}catch(e){}location.href='sorbello-color.html'+location.search+(c?'#'+c:'')" style="font-weight:700;background:linear-gradient(90deg,#7bc043,#f5c400,#f37736,#d6215b,#7b2fbf,#c400c4);color:#fff;border:none;text-shadow:0 1px 2px rgba(0,0,0,.5)">Sorbello Color</button>
   <button id="btnAggiorna" title="Aggiorna" style="font-size:1.25em;padding:6px 12px;line-height:1">&#x21BB;</button>
   <label id="btnAggiungi" class="bottone nascosto" for="file">Aggiungi bolle</label>
   <button id="btnChiudi" class="primario nascosto">Chiudi DDT</button>
@@ -1086,7 +1088,7 @@ if (typeof document !== "undefined") (function () {
 
   /* Versione della pagina: il telefono può tenere in memoria una copia vecchia anche per 10 minuti. In basso a destra si legge
      quale versione è aperta; se in linea ce n'è una più nuova, la pagina si ricarica da sola (una volta) per prenderla. */
-  const VERSIONE = "01/12 15:22";
+  const VERSIONE = "02/12 08:59";
   if (VERSIONE.indexOf("__") !== 0) {
     $("ver").textContent = "versione " + VERSIONE;
     if (/^https?:$/.test(location.protocol)) fetch("versione.txt?" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(t => {
