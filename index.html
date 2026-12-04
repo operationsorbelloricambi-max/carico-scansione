@@ -53,6 +53,12 @@
   .avviso.rosso { background:#fde3e3; color:#8f1d1d; }
   .avviso.verde { background:#dcf5e6; color:#12643a; }
   .avviso.giallo { background:#fff3c4; color:#8a6100; }
+  /* SEZIONI RICAMBI / COLORI (Davide, 04/12/2026) */
+  .sezioni { display:flex; gap:8px; margin-bottom:10px; }
+  .sezioni button { flex:1 1 0; font-size:17px; font-weight:700; padding:10px; border-radius:8px; border:2px solid var(--bordo); background:#fff; }
+  .sezioni button.su { background:#1a202c; color:#fff; border-color:#1a202c; }
+  .sezioni button#secCol.su { background:linear-gradient(90deg,#d53f8c,#dd6b20,#d69e2e,#38a169,#3182ce); border-color:#805ad5; }
+  .sezioni small { font-weight:400; font-size:13px; margin-left:4px; }
   .conti { display:flex; gap:10px; margin-bottom:12px; flex-wrap:wrap; }
   .conti span { background:#fff; border:1px solid var(--bordo); border-radius:20px; padding:4px 14px; font-weight:600; }
   .conti .g { color:#8a6100; }
@@ -144,6 +150,10 @@
   </section>
 
   <section id="lavoro" class="nascosto">
+    <div class="sezioni">
+      <button id="secRic">RICAMBI <small id="nRic"></small></button>
+      <button id="secCol">COLORI <small id="nCol"></small></button>
+    </div>
     <div class="sparo">
       <input id="sparo" placeholder="Spara o scrivi il codice catalogo" autocomplete="off" autocapitalize="characters" spellcheck="false">
       <button id="btnCam" class="nascosto">Fotocamera</button>
@@ -309,6 +319,16 @@ function leggiBolla(testo, fornitore) {
   return righe;
 }
 function statoRiga(r) { return r.arrivati == null ? "attesa" : (r.arrivati === r.qta ? "ok" : (r.arrivati < r.qta ? "parz" : "diff")); }
+/* SEZIONI (Davide, 04/12/2026): «una sezione RICAMBI con tutti i DDT esclusi i colori, e una COLORI solo con questi DDT: HD srl,
+   LVS srl, Estalia Performance, M.R.V. Group, Devil Color, Gelson, Dearkadia srl, Multichimica, Chimica CBR spa, sempre con lo
+   stesso ragionamento». Il fornitore si riconosce dal nome scritto nel foglio (anche abbreviato). Per aggiungerne uno: COLORI_NOMI. */
+const COLORI_ESATTI = ["HD", "HDSRL", "HDSRLS", "LVS", "LVSSRL"];
+const COLORI_NOMI = ["ESTALIA", "MRV", "DEVIL", "GELSON", "DEARKADIA", "DEARCADIA", "ARKADIA", "MULTICHIMICA", "CHIMICACBR", "CBRSPA"];
+function eColori(fornitore) {
+  const f = String(fornitore || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return COLORI_ESATTI.includes(f) || COLORI_NOMI.some(k => f.indexOf(k) >= 0) || f === "CBR";
+}
+function sezioneDi(r) { return eColori(r.fornitore) ? "COLORI" : "RICAMBI"; }
 /* Tutte le righe (di tutte le bolle) con quel codice: prima quelle ancora da completare. */
 function trovaRighe(righe, sparato) {
   const k = norm(sparato);
@@ -388,6 +408,9 @@ if (typeof document !== "undefined") (function () {
     : (nome, ...arg) => fetch(remoto + "?azione=pagina&f=" + encodeURIComponent(nome) + "&a=" + encodeURIComponent(JSON.stringify(arg)) + "&t=" + Date.now(), { redirect: "follow" })
         .then(r => { if (!r.ok) throw new Error("risposta " + r.status); return r.json(); })
         .then(j => { if (!j || !j.ok) throw new Error((j && j.errore) || "risposta non valida"); return j.ris; });
+  let sezione = "RICAMBI";
+  try { if (localStorage.getItem("carico-sezione") === "COLORI") sezione = "COLORI"; } catch (e) {}
+  function cambiaSezione(x) { sezione = x; try { localStorage.setItem("carico-sezione", x); } catch (e) {} avviso(""); disegna(); }
   let operatore = "";
   try { operatore = localStorage.getItem("carico-operatore") || ""; } catch (e) {}
   /* Link personali (utente, 25/11/2026): …/?op=EMANUELE#CODICE apre la pagina già con quel nome, senza chiederlo
@@ -692,10 +715,15 @@ if (typeof document !== "undefined") (function () {
     $("inizioFoglio").classList.toggle("nascosto", !foglio); $("inizioLocale").classList.toggle("nascosto", !!foglio);
     $("btnNuovo").classList.toggle("nascosto", !aperta || !!foglio);
     if (!aperta) { $("doc").textContent = ""; return; }
-    const ddt = new Set(st.righe.map(x => x.fornitore + "|" + x.numero)), forn = new Set(st.righe.map(x => x.fornitore));
+    const nb = z => new Set(st.righe.filter(x => sezioneDi(x) === z).map(x => x.fornitore + "|" + x.numero)).size;
+    $("nRic").textContent = "(" + nb("RICAMBI") + ")"; $("nCol").textContent = "(" + nb("COLORI") + ")";
+    $("secRic").classList.toggle("su", sezione === "RICAMBI"); $("secCol").classList.toggle("su", sezione === "COLORI");
+    const mie = st.righe.filter(x => sezioneDi(x) === sezione);
+    const ddt = new Set(mie.map(x => x.fornitore + "|" + x.numero)), forn = new Set(mie.map(x => x.fornitore));
     $("doc").textContent = ddt.size + (ddt.size === 1 ? " bolla" : " bolle") + " · " + forn.size + (forn.size === 1 ? " fornitore" : " fornitori") + (foglio && operatore ? " · " + operatore : "");
     let v = 0, r = 0, a = 0, pz = 0, prima = "";
-    $("righe").innerHTML = st.righe.map((x, i) => {
+    $("righe").innerHTML = (mie.length ? "" : `<tr class="gruppo"><td colspan="7">Nessuna bolla in ${sezione}</td></tr>`) + st.righe.map((x, i) => {
+      if (sezioneDi(x) !== sezione) return "";
       const g = x.fornitore + "|" + x.numero;
       const testa = g === prima ? "" : `<tr class="gruppo"><td colspan="7">${esc(x.fornitore)} · DDT ${esc(x.numero || "?")}${x.data ? " · " + esc(x.data) : ""}</td></tr>`;
       prima = g;
@@ -875,7 +903,19 @@ if (typeof document !== "undefined") (function () {
     if (!codice) return;
     ultimo.codice = norm(codice);
     avviso("");
-    const trovate = trovaRighe(st.righe, codice);
+    let trovate = trovaRighe(st.righe, codice);
+    const qui = trovate.filter(i => sezioneDi(st.righe[i]) === sezione);
+    if (!qui.length && trovate.length) {     // è solo nell'altra sezione: lo si dice e si chiede lo stesso
+      const altra = sezione === "RICAMBI" ? "COLORI" : "RICAMBI";
+      avviso("ATTENZIONE: " + codice + " non è nei " + sezione + ", è in una bolla dei " + altra, "giallo");
+      apriScelta(codice, "Non è nei " + sezione + ": è nei " + altra + ". Quale stai sparando?", trovate.map(i => {
+        const r = st.righe[i];
+        return { titolo: altra + " · " + r.fornitore + " · DDT " + (r.numero || "?"), classe: statoRiga(r) === "attesa" ? "" : statoRiga(r),
+          sotto: (r.descrizione ? r.descrizione + " · " : "") + "in bolla " + fmt(r.qta), azione: () => chiediRiga(i) };
+      }));
+      return;
+    }
+    trovate = qui;
     if (trovate.length === 1) { chiediRiga(trovate[0]); return; }
     if (trovate.length > 1) {   // lo stesso codice è in più bolle: sceglie l'operatore
       apriScelta(codice, "È in " + trovate.length + " righe di bolla: quale stai sparando?", trovate.map(i => {
@@ -976,13 +1016,13 @@ if (typeof document !== "undefined") (function () {
     /* «Chiudi DDT» (utente, 25/11/2026): con il robot si chiude UNA BOLLA alla volta; appena chiusa parte il carico in SirJ di quella
        bolla, con la stampa sulla Logistica. Senza robot (file da scaricare) si chiude ancora un fornitore intero. */
     const voci = canaleVeloce
-      ? [...new Set(st.righe.map(r => r.fornitore + "\u0001" + r.numero))].map(k => {
+      ? [...new Set(st.righe.filter(r => sezioneDi(r) === sezione).map(r => r.fornitore + "\u0001" + r.numero))].map(k => {
           const f = k.split("\u0001")[0], n = k.split("\u0001")[1];
           const rr = st.righe.filter(r => r.fornitore === f && String(r.numero) === n), fatte = rr.filter(r => r.arrivati != null).length;
           return { titolo: f + " · DDT " + n, classe: fatte === rr.length ? "ok" : (fatte ? "parz" : ""),
             sotto: fatte + " di " + rr.length + " righe sparate · carica in SirJ e stampa", azione: () => chiudiInSirj(f, n) };
         })
-      : [...new Set(st.righe.map(r => r.fornitore))].map(f => {
+      : [...new Set(st.righe.filter(r => sezioneDi(r) === sezione).map(r => r.fornitore))].map(f => {
           const rr = st.righe.filter(r => r.fornitore === f), n = new Set(rr.map(r => r.numero)).size;
           const fatte = rr.filter(r => r.arrivati != null).length;
           return { titolo: f, classe: fatte === rr.length ? "ok" : (fatte ? "parz" : ""), sotto: n + " DDT · " + fatte + " di " + rr.length + " righe sparate", azione: () => chiudi(f) };
@@ -991,7 +1031,7 @@ if (typeof document !== "undefined") (function () {
     const peso = c => c === "ok" ? 0 : c === "parz" ? 1 : 2;
     voci.sort((a, b) => peso(a.classe) - peso(b.classe) || a.titolo.localeCompare(b.titolo, "it", { numeric: true }));
     if (st.extra.length) voci.push({ titolo: "Pezzi non in nessuna bolla", classe: "diff", sotto: st.extra.length + " codici", azione: chiudiExtra });
-    apriScelta(canaleVeloce ? "Chiudi DDT" : "Chiudi fornitore", canaleVeloce ? "Quale bolla hai finito?" : "Quale fornitore hai finito?", voci);
+    apriScelta((canaleVeloce ? "Chiudi DDT" : "Chiudi fornitore") + " · " + sezione, canaleVeloce ? "Quale bolla hai finito?" : "Quale fornitore hai finito?", voci);
   }
 
   $("file").addEventListener("change", async e => {
@@ -1006,6 +1046,8 @@ if (typeof document !== "undefined") (function () {
     aggiungi(letti);
   });
   $("btnDemo").addEventListener("click", () => aggiungi(DEMO));
+  $("secRic").addEventListener("click", () => cambiaSezione("RICAMBI"));
+  $("secCol").addEventListener("click", () => cambiaSezione("COLORI"));
   $("sparo").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); const c = e.target.value; e.target.value = ""; sparato(c); } });
   document.addEventListener("keydown", e => {
     if (ubicAperta) return;                                               // si sta scrivendo l'ubicazione: i tasti vanno lì
@@ -1088,7 +1130,7 @@ if (typeof document !== "undefined") (function () {
 
   /* Versione della pagina: il telefono può tenere in memoria una copia vecchia anche per 10 minuti. In basso a destra si legge
      quale versione è aperta; se in linea ce n'è una più nuova, la pagina si ricarica da sola (una volta) per prenderla. */
-  const VERSIONE = "02/12 09:59";
+  const VERSIONE = "04/12 11:06";
   if (VERSIONE.indexOf("__") !== 0) {
     $("ver").textContent = "versione " + VERSIONE;
     if (/^https?:$/.test(location.protocol)) fetch("versione.txt?" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(t => {
